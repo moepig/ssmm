@@ -9,15 +9,25 @@ import (
 )
 
 type ECSTarget struct {
-	Task, Cluster, Container, Region string
+	Task      string `json:"task_arn"`
+	Cluster   string `json:"cluster"`
+	Container string `json:"container"`
+	Region    string `json:"region"`
 }
 
 var ecsName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_-]*$`)
 
 func ResolveECS(t ECSTarget, regions *[]string) (ECSTarget, error) {
+	if t.Task == "" {
+		return ECSTarget{}, fmt.Errorf("an ECS task ID or ARN is required")
+	}
+	return resolveECS(t, regions)
+}
+
+func resolveECS(t ECSTarget, regions *[]string) (ECSTarget, error) {
 	var account, clusterName string
 	for _, item := range []struct{ kind, value string }{{"task", t.Task}, {"cluster", t.Cluster}} {
-		if item.value == "" && item.kind == "cluster" {
+		if item.value == "" {
 			continue
 		}
 		name := item.value

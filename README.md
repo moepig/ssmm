@@ -26,7 +26,7 @@ Linux と macOS を対象とし、それぞれ amd64 と arm64 向けのバイ�
 
 | 操作 | 必要なコマンド |
 | --- | --- |
-| EC2 の検索と一覧表示 | ssmm |
+| EC2 と ECS の検索・一覧表示 | ssmm |
 | Session Manager または ECS Exec のシェル接続 | ssmm、AWS CLI v2、Session Manager plugin |
 | SSH 接続 | 上記に加えて OpenSSH の ssh |
 | ファイル転送 | 上記に加えて OpenSSH 9.0 以降の scp |
@@ -164,7 +164,20 @@ TARGET を指定した場合は、全検索範囲の EC2 取得に成功し、�
 
 ### ecs
 
-ECS Exec を有効にしたタスクのコンテナに接続する。タスク ID、クラスター名、コンテナ名を指定する例を示す。
+稼働中のタスクのコンテナを一覧表示する。
+
+```sh
+ssmm ecs list -r ap-northeast-1
+```
+
+タスク ID を省略すると、接続先の選択画面が開く。文字を入力して候補を絞り込み、上下キーでコンテナを選び、Enter で接続する。ECS Exec が使用できる候補には ready と表示される。
+
+```sh
+ssmm ecs -r ap-northeast-1
+ssmm ecs --cluster prod --service api -c web -s prod
+```
+
+タスク ID がわかっている場合は直接指定できる。
 
 ```sh
 ssmm ecs 0123456789abcdef0123456789abcdef --cluster prod --container web -r ap-northeast-1

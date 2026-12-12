@@ -10,7 +10,8 @@
 | --- | --- |
 | `ssmm [TARGET]` | Session Manager のシェル接続。`connect` と同じ |
 | `ssmm connect [TARGET]` | 検索と対象選択の後にシェル接続 |
-| `ssmm ecs TASK` | ECS Exec でタスクのコンテナに接続 |
+| `ssmm ecs [TASK]` | ECS Exec でコンテナに接続。タスクを省略すると接続先を検索 |
+| `ssmm ecs list` | 稼働中の ECS タスクのコンテナと ECS Exec の状態を一覧表示 |
 | `ssmm list` | EC2 と SSM 状態の一覧出力 |
 | `ssmm ssh [USER@TARGET]` | 検索と対象選択の後に OpenSSH で接続。対象省略も可能 |
 | `ssmm scp [OPTIONS] SRC... DEST` | ローカルと 1 台の EC2 の間でファイル転送。experimental |
@@ -28,6 +29,38 @@ SSH、転送、proxy、`ssh-config` の操作例は [SSH とファイル転送](
 ## ECS Exec による接続
 
 AWS CLI v2 と Session Manager plugin をインストールし、接続先のタスクで ECS Exec を有効にする。接続するユーザーとタスクロールに必要な権限は [AWS の ECS Exec 利用手順](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec-run.html) を参照。
+
+### ECS の一覧検索と対話選択
+
+`ssmm ecs list` はコンテナごとに 1 行を出力する。AWS CLI と Session Manager plugin は一覧表示だけなら不要である。検索には ecs:ListTasks と ecs:DescribeTasks の権限を使う。クラスターを省略した場合は ecs:ListClusters で検索対象のクラスターを列挙する。
+
+```sh
+ssmm ecs list -r ap-northeast-1
+ssmm ecs list -s prod --cluster prod --service api --output json
+ssmm ecs -s prod --filter "api web"
+```
+
+| 検索条件 | 動作 |
+| --- | --- |
+| `--cluster NAME_OR_ARN` | クラスターを 1 件に限定する。省略時は検索範囲内のすべてのクラスターが対象 |
+| `--service NAME` | サービス名の完全一致で絞り込む |
+| `--container NAME` / `-c NAME` | コンテナ名の完全一致で絞り込む |
+| `--filter TEXT` | リージョン、クラスター、サービス、タスク ARN、コンテナ名、ECS Exec の状態を大文字・小文字を区別せずに部分一致で検索する。空白で区切った語はすべて一致する必要がある |
+
+検索リージョンは `-r` またはクラスター ARN で指定する。どちらも省略すると ssmm プロファイルに保存した全リージョンを検索する。保存値がない場合は AWS SDK が読み込んだリージョンを使う。
+
+`ssmm ecs list --output json` はコンテナごとの JSON 配列を出力する。`--output id` は同じタスクに複数のコンテナがあってもタスク ID を 1 回だけ出力する。
+
+`ssmm ecs` の選択画面では、文字入力と Backspace で絞り込み条件を編集する。上下キーで移動し、Enter で選択したコンテナに接続する。Ctrl+R で絞り込み条件を保ったまま再検索し、Esc または Ctrl+C で中止する。操作端末がない場合は、検索結果が 1 件で状態が ready の場合だけ接続する。
+
+| EXEC 列 | 意味 |
+| --- | --- |
+| ready | コンテナと ExecuteCommandAgent が稼働中で、ECS Exec が有効。選択可能 |
+| disabled | タスクの ECS Exec が無効 |
+| agent unavailable | ExecuteCommandAgent の稼働を確認できない |
+| not running | コンテナが稼働していない |
+
+### タスクを直接指定する場合
 
 TASK にタスク ID または ARN を指定する。`--task TASK` でも指定できる。EC2 の検索やタスクの一覧取得は行わない。
 
@@ -50,10 +83,10 @@ ssmm ecs arn:aws:ecs:ap-northeast-1:123456789012:task/prod/0123456789abcdef01234
 
 | フラグ | 動作 | 対応コマンド |
 | --- | --- | --- |
-| `--profile NAME` / `-p NAME` | AWS プロファイルを選択 | ルート、`connect`、`ecs`、`list`、`ssh`、`scp`、`proxy` |
-| `--ssmm-profile NAME` / `-s NAME` | 保存済みの ssmm プロファイルを選択 | ルート、`connect`、`ecs`、`list`、`ssh`、`scp`、`proxy` |
-| `--region REGION` / `-r REGION` | 1 リージョンに限定 | ルート、`connect`、`ecs`、`list`、`ssh`、`scp`、`proxy` |
-| `--filter TEXT` | 大文字・小文字を区別しない部分一致 | ルート、`connect`、`list`、`ssh` |
+| `--profile NAME` / `-p NAME` | AWS プロファイルを選択 | ルート、`connect`、`ecs`、`ecs list`、`list`、`ssh`、`scp`、`proxy` |
+| `--ssmm-profile NAME` / `-s NAME` | 保存済みの ssmm プロファイルを選択 | ルート、`connect`、`ecs`、`ecs list`、`list`、`ssh`、`scp`、`proxy` |
+| `--region REGION` / `-r REGION` | 1 リージョンに限定 | ルート、`connect`、`ecs`、`ecs list`、`list`、`ssh`、`scp`、`proxy` |
+| `--filter TEXT` | 大文字・小文字を区別しない部分一致 | ルート、`connect`、`ecs`、`ecs list`、`list`、`ssh` |
 | `--tag KEY=VALUE` / `-t KEY=VALUE` | EC2 タグの完全一致。繰り返し指定可能 | ルート、`connect`、`list`、`ssh`、`scp`、`proxy` |
 
 ssmm プロファイルを指定しない場合は設定ファイルを読み込まない。`-s` を指定した場合も、実行時の `-p` と `-r` が保存値より優先する。`init` と `ssh-config` の保存先指定は、[設定](configuration.md) を参照。

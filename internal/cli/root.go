@@ -18,6 +18,7 @@ import (
 )
 
 type Dependencies struct {
+	ECS            app.ECSSource
 	Service        app.Service
 	Store          app.SettingsStore
 	Profiles       app.ProfileChecker

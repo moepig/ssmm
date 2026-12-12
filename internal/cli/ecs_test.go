@@ -88,7 +88,7 @@ func TestECSExec(t *testing.T) {
 func TestECSRejectsInvalidInputBeforeAWS(t *testing.T) {
 	const task = "arn:aws:ecs:us-east-1:123456789012:task/web/abc"
 	for _, args := range [][]string{
-		{}, {"abc", "--task", "def"}, {"abc", "--command", " "}, {"abc", "--command", "file://local"},
+		{"--task", ""}, {"abc", "--task", "def"}, {"abc", "--command", " "}, {"abc", "--command", "file://local"},
 		{"abc", "--tag", "Name=web"}, {"abc", "-c", "bad name"}, {"abc", "--cluster", "--debug"},
 		{task, "--cluster", "other"}, {task, "-r", "us-west-2"}, {"arn:aws:ecs:us-east-1:123456789012:cluster/web"},
 		{task, "--cluster", "arn:aws:ecs:us-east-1:999999999999:cluster/web"},

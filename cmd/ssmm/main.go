@@ -55,7 +55,7 @@ func main() {
 	store := config.NewAppStore(paths, ssmmPath)
 	runner := process.NewRunner()
 	service := app.Service{Settings: store, Profiles: awsconfig.ProfileChecker{}, AWS: awsFactory{factory: awsconfig.Factory{}}, Session: sessionPlanner{aws: executablePath("aws")}, SSH: sshPlanner{}, Runner: runner}
-	command := cli.New(cli.Dependencies{Service: service, Store: store, Profiles: awsconfig.ProfileChecker{}, Runner: runner, SSMMExecutable: ssmmPath, Input: os.Stdin, Output: os.Stdout, Error: os.Stderr})
+	command := cli.New(cli.Dependencies{ECS: awsconfig.Factory{}, Service: service, Store: store, Profiles: awsconfig.ProfileChecker{}, Runner: runner, SSMMExecutable: ssmmPath, Input: os.Stdin, Output: os.Stdout, Error: os.Stderr})
 	command.Version = version
 	if err := command.Execute(); err != nil {
 		code := 1
