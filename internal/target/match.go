@@ -20,7 +20,7 @@ func MatchesQuery(i Instance, q TargetQuery) bool {
 		return false
 	}
 	for _, tag := range q.Tags {
-		if i.Tags == nil || i.Tags[tag.Key] != tag.Value {
+		if value, ok := i.Tags[tag.Key]; !ok || value != tag.Value {
 			return false
 		}
 	}

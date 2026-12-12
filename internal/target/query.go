@@ -22,14 +22,10 @@ type TargetQuery struct {
 }
 
 func ParseQuery(value string, tags []TagFilter) (TargetQuery, error) {
-	if value == "" {
-		if len(tags) == 0 {
-			return TargetQuery{Kind: QueryAll}, nil
-		}
-		return TargetQuery{Kind: QueryAll, Tags: cloneTags(tags)}, nil
-	}
 	kind := QueryName
-	if IsInstanceID(value) {
+	if value == "" {
+		kind = QueryAll
+	} else if IsInstanceID(value) {
 		kind = QueryID
 		if len(tags) != 0 {
 			return TargetQuery{}, fmt.Errorf("ID cannot be combined with tag filters")

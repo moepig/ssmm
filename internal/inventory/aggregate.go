@@ -47,16 +47,8 @@ func aggregate(ctx context.Context, cancel context.CancelFunc, generation uint64
 		s := InventorySnapshot{Generation: generation, Revision: revision, Instances: rows, Progress: progress, EC2Complete: ec2Complete, Finished: finished, Canceled: canceled}
 		select {
 		case out <- s:
-		case old := <-out:
-			_ = old
+		case <-out:
 			out <- s
-		case <-ctx.Done():
-			// The final state is still emitted when possible. The receiver may
-			// have stopped after a selected row, so never block shutdown.
-			select {
-			case out <- s:
-			default:
-			}
 		}
 	}
 	// Publish an empty running snapshot immediately so interactive consumers

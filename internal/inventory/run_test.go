@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/uncho/ssmm/internal/target"
 )
@@ -79,18 +79,37 @@ func (blockingSource) SSM(ctx context.Context, _ string, _ func([]SSMRecord) err
 }
 
 func TestStartPublishesRunningSnapshotBeforeFetchCompletes(t *testing.T) {
-	run, err := Start(context.Background(), 9, SearchScope{Regions: []string{"us-east-1"}}, target.TargetQuery{Kind: target.QueryAll}, blockingSource{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	first := <-run.Snapshots
-	if first.Generation != 9 || first.Finished || first.Revision == 0 {
-		t.Fatalf("unexpected initial snapshot: %#v", first)
-	}
-	run.Cancel()
-	select {
-	case <-run.Done:
-	case <-time.After(time.Second):
-		t.Fatal("canceled inventory did not finish")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		run, err := Start(t.Context(), 9, SearchScope{Regions: []string{"us-east-1"}}, target.TargetQuery{Kind: target.QueryAll}, blockingSource{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := <-run.Snapshots
+		if first.Generation != 9 || first.Finished || first.Revision == 0 {
+			t.Fatalf("unexpected initial snapshot: %#v", first)
+		}
+		run.Cancel()
+		<-run.Done
+	})
+}
+
+func TestCancelReplacesUnreadSnapshot(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		for generation := range uint64(32) {
+			run, err := Start(t.Context(), generation, SearchScope{Regions: []string{"us-east-1"}}, target.TargetQuery{Kind: target.QueryAll}, blockingSource{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			synctest.Wait()
+			run.Cancel()
+			<-run.Done
+			last, ok := <-run.Snapshots
+			if !ok || !last.Finished || !last.Canceled || last.EC2Complete {
+				t.Fatalf("expected final canceled snapshot, got %+v", last)
+			}
+			if len(last.Progress) != 1 || last.Progress[0].EC2 != FetchCanceled || !terminal(last.Progress[0].SSM) {
+				t.Fatalf("unexpected final progress: %+v", last.Progress)
+			}
+		}
+	})
 }

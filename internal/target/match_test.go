@@ -26,3 +26,26 @@ func TestIDDetection(t *testing.T) {
 		t.Fatal("invalid EC2 ID was accepted")
 	}
 }
+
+func TestParseQueryValidatesTags(t *testing.T) {
+	for _, value := range []string{"", "web"} {
+		valid := TagFilter{Key: "Role", Value: "api"}
+		q, err := ParseQuery(value, []TagFilter{valid})
+		if err != nil || len(q.Tags) != 1 || q.Tags[0] != valid {
+			t.Fatalf("ParseQuery(%q) did not preserve valid tag: %+v, %v", value, q, err)
+		}
+		for _, tag := range []TagFilter{{Key: "Environment"}, {Value: "prod"}} {
+			if _, err := ParseQuery(value, []TagFilter{valid, tag}); err == nil {
+				t.Errorf("ParseQuery(%q) accepted invalid tag %+v", value, tag)
+			}
+		}
+	}
+}
+
+func TestMatchesQueryRequiresTagPresence(t *testing.T) {
+	q := TargetQuery{Kind: QueryAll, Tags: []TagFilter{{Key: "Environment"}}}
+	row := Instance{Tags: map[string]string{"Role": "api"}}
+	if MatchesQuery(row, q) {
+		t.Fatal("missing tag matched an empty value")
+	}
+}
