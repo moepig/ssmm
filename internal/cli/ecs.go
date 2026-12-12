@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/uncho/ssmm/internal/app"
+	"github.com/uncho/ssmm/internal/ecscp"
 	"github.com/uncho/ssmm/internal/execplan"
 	"github.com/uncho/ssmm/internal/session"
 	"github.com/uncho/ssmm/internal/target"
@@ -18,6 +19,7 @@ import (
 
 type ecsOptions struct {
 	dest                             app.ECSTarget
+	transfer                         *ecscp.Request
 	service, filter, format, command string
 }
 
@@ -25,7 +27,13 @@ func (c *CLI) ecsCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "ecs [TASK]", Short: "select an ECS container or connect by task ID or ARN", Args: cobra.MaximumNArgs(1),
 		Example: "  ssmm ecs --cluster prod --service web\n  ssmm ecs TASK_ID --cluster prod --container web -r ap-northeast-1"}
 	list := &cobra.Command{Use: "list", Short: "list containers in running ECS tasks", Args: cobra.NoArgs}
-	for _, sub := range []*cobra.Command{cmd, list} {
+	cp := &cobra.Command{
+		Use: "cp SRC DEST", Short: "copy a file or directory to or from an ECS container",
+		Long:    "Prefix the container path with ':'. ECS Exec session logs may include file contents. Existing regular files are replaced.",
+		Example: "  ssmm ecs cp ./report.csv :/tmp/report.csv --service api\n  ssmm ecs cp --recursive :/tmp/reports ./reports --task TASK_ID --cluster prod",
+		Args:    cobra.ExactArgs(2),
+	}
+	for _, sub := range []*cobra.Command{cmd, list, cp} {
 		var opts ecsOptions
 		addProfileRegionFlags(sub)
 		flags := sub.Flags()
@@ -37,11 +45,24 @@ func (c *CLI) ecsCommand() *cobra.Command {
 			flags.StringVar(&opts.format, "output", defaultListFormat, "output format: table, json, or id")
 		} else {
 			flags.StringVar(&opts.dest.Task, "task", "", "task ID or ARN (alternative to TASK)")
+			if sub == cp {
+				var recursive bool
+				flags.BoolVar(&recursive, "recursive", false, "transfer a directory tree")
+				sub.RunE = func(cmd *cobra.Command, args []string) error {
+					request, err := ecscp.Parse(args[0], args[1], recursive)
+					if err != nil {
+						return exitError(2, "%v", err)
+					}
+					opts.transfer = &request
+					return c.runECS(cmd, nil, opts, false)
+				}
+				continue
+			}
 			flags.StringVar(&opts.command, "command", "/bin/sh", "command to run in the container")
 		}
 		sub.RunE = func(cmd *cobra.Command, args []string) error { return c.runECS(cmd, args, opts, cmd == list) }
 	}
-	cmd.AddCommand(list)
+	cmd.AddCommand(list, cp)
 	return cmd
 }
 
@@ -59,7 +80,7 @@ func (c *CLI) runECS(cmd *cobra.Command, args []string, o ecsOptions, list bool)
 	if req.Task != "" && (o.filter != "" || o.service != "") {
 		return exitError(2, "--filter and --service require a task search")
 	}
-	if !list && (strings.TrimSpace(o.command) == "" || strings.HasPrefix(o.command, "file://") || strings.HasPrefix(o.command, "fileb://")) {
+	if !list && o.transfer == nil && (strings.TrimSpace(o.command) == "" || strings.HasPrefix(o.command, "file://") || strings.HasPrefix(o.command, "fileb://")) {
 		return exitError(2, "provide a non-empty inline --command")
 	}
 	if list && o.format != "table" && o.format != "json" && o.format != "id" {
@@ -99,7 +120,7 @@ func (c *CLI) runECS(cmd *cobra.Command, args []string, o ecsOptions, list bool)
 	if err != nil {
 		return exitError(2, "%v", err)
 	}
-	return c.connectECS(ctx, profile, resolved, o.command)
+	return c.connectECS(ctx, profile, resolved, o)
 }
 
 func chooseECS(ctx context.Context, filter string, search func(context.Context) ([]app.ECSRow, error)) (app.ECSTarget, error) {
@@ -153,7 +174,7 @@ func printECS(w io.Writer, rows []app.ECSRow, format string) error {
 	}
 }
 
-func (c *CLI) connectECS(ctx context.Context, profile target.ProfileSelection, resolved app.ECSTarget, command string) error {
+func (c *CLI) connectECS(ctx context.Context, profile target.ProfileSelection, resolved app.ECSTarget, o ecsOptions) error {
 	if c.deps.Service.Profiles == nil || c.deps.Runner == nil {
 		return fmt.Errorf("session dependencies are incomplete")
 	}
@@ -163,7 +184,11 @@ func (c *CLI) connectECS(ctx context.Context, profile target.ProfileSelection, r
 	if err := session.CheckDependencies(); err != nil {
 		return err
 	}
-	spec, err := session.PlanECS(c.deps.AWSExecutable, profile, resolved, command)
+	if o.transfer != nil {
+		transfer := ecscp.Transfer{Runner: c.deps.Runner, AWS: c.deps.AWSExecutable, Profile: profile, Target: resolved, Progress: c.deps.Error}
+		return transfer.Copy(ctx, *o.transfer)
+	}
+	spec, err := session.PlanECS(c.deps.AWSExecutable, profile, resolved, o.command)
 	if err != nil {
 		return err
 	}

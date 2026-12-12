@@ -12,6 +12,7 @@
 | `ssmm connect [TARGET]` | 検索と対象選択の後にシェル接続 |
 | `ssmm ecs [TASK]` | ECS Exec でコンテナに接続。タスクを省略すると接続先を検索 |
 | `ssmm ecs list` | 稼働中の ECS タスクのコンテナと ECS Exec の状態を一覧表示 |
+| `ssmm ecs cp SRC DEST` | ローカルと ECS コンテナの間でファイルまたはディレクトリを転送 |
 | `ssmm list` | EC2 と SSM 状態の一覧出力 |
 | `ssmm ssh [USER@TARGET]` | 検索と対象選択の後に OpenSSH で接続。対象省略も可能 |
 | `ssmm scp [OPTIONS] SRC... DEST` | ローカルと 1 台の EC2 の間でファイル転送。experimental |
@@ -77,16 +78,39 @@ ssmm ecs arn:aws:ecs:ap-northeast-1:123456789012:task/prod/0123456789abcdef01234
 
 リージョンは `-r` または ARN で指定する。両方を指定する場合は同じリージョンを使う。どちらも指定しない場合は、ssmm プロファイルに保存したリージョンを使う。複数保存している場合は接続先を明示する。保存値もない場合は AWS CLI の設定を使う。
 
+### ECS のファイル転送
+
+`ssmm ecs cp SRC DEST` は ECS Exec の対話セッションを使って、ファイルを Base64 形式で転送する。S3 バケットや SSH サーバーは不要である。Base64 は暗号化ではない。[ECS Exec のセッションログ](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html) にファイルの内容が記録される可能性があるため、機密情報を扱う前にログの設定と閲覧権限を確認する。
+
+SRC と DEST のうちコンテナ側のパスだけに `:` を付ける。ローカルのファイル名が `:` で始まる場合は `./` を付ける。コンテナ内の相対パスは ECS Exec で起動したシェルの作業ディレクトリを基準とする。
+
+```sh
+ssmm ecs cp ./config.json :/tmp/config.json --cluster prod --service api -c web
+ssmm ecs cp :/var/log/app.log ./app.log --task 0123456789abcdef0123456789abcdef --cluster prod -c web
+ssmm ecs cp --recursive ./assets :/tmp/assets -s prod
+ssmm ecs cp --recursive :/tmp/reports ./reports -s prod
+```
+
+`--task` にタスク ID または ARN を指定すると直接転送する。省略時は [ECS の一覧検索と対話選択](#ecs-の一覧検索と対話選択) と同じ条件でコンテナを選択する。ディレクトリは送受信ともに `--recursive` を付ける。`-r` はリージョンを指定する。
+
+| 項目 | 動作・要件 |
+| --- | --- |
+| コンテナ内のコマンド | /bin/sh、stty、base64、sha256sum、mktemp、rm が必要。送信時には head -c と mv -T、ディレクトリの転送には tar、ディレクトリ送信には mkdir も必要 |
+| 転送先 | 既存ディレクトリを指定すると、その中に転送元と同じ名前で保存する。通常ファイルは置き換える。既存ディレクトリへの統合は行わない。保存先の親ディレクトリには書き込み権限が必要 |
+| 転送対象 | 通常ファイルとディレクトリ。シンボリックリンクや特殊ファイルの転送には対応しない。所有者やアクセス権の完全な復元は行わない |
+| 空き容量 | 受信側に一時ファイルを作成する。ディレクトリは tar にまとめるため、両端にアーカイブ用の空き容量も必要 |
+| 進捗と検証 | 標準エラーにバイト数を表示する。ファイルまたは tar の SHA-256 が一致してから保存する。2 分間通信がない場合は中断する |
+
 ## 検索フラグ
 
 コマンドごとの検索フラグを、以下にまとめる。
 
 | フラグ | 動作 | 対応コマンド |
 | --- | --- | --- |
-| `--profile NAME` / `-p NAME` | AWS プロファイルを選択 | ルート、`connect`、`ecs`、`ecs list`、`list`、`ssh`、`scp`、`proxy` |
-| `--ssmm-profile NAME` / `-s NAME` | 保存済みの ssmm プロファイルを選択 | ルート、`connect`、`ecs`、`ecs list`、`list`、`ssh`、`scp`、`proxy` |
-| `--region REGION` / `-r REGION` | 1 リージョンに限定 | ルート、`connect`、`ecs`、`ecs list`、`list`、`ssh`、`scp`、`proxy` |
-| `--filter TEXT` | 大文字・小文字を区別しない部分一致 | ルート、`connect`、`ecs`、`ecs list`、`list`、`ssh` |
+| `--profile NAME` / `-p NAME` | AWS プロファイルを選択 | ルート、`connect`、`ecs`、`ecs list`、`ecs cp`、`list`、`ssh`、`scp`、`proxy` |
+| `--ssmm-profile NAME` / `-s NAME` | 保存済みの ssmm プロファイルを選択 | ルート、`connect`、`ecs`、`ecs list`、`ecs cp`、`list`、`ssh`、`scp`、`proxy` |
+| `--region REGION` / `-r REGION` | 1 リージョンに限定 | ルート、`connect`、`ecs`、`ecs list`、`ecs cp`、`list`、`ssh`、`scp`、`proxy` |
+| `--filter TEXT` | 大文字・小文字を区別しない部分一致 | ルート、`connect`、`ecs`、`ecs list`、`ecs cp`、`list`、`ssh` |
 | `--tag KEY=VALUE` / `-t KEY=VALUE` | EC2 タグの完全一致。繰り返し指定可能 | ルート、`connect`、`list`、`ssh`、`scp`、`proxy` |
 
 ssmm プロファイルを指定しない場合は設定ファイルを読み込まない。`-s` を指定した場合も、実行時の `-p` と `-r` が保存値より優先する。`init` と `ssh-config` の保存先指定は、[設定](configuration.md) を参照。

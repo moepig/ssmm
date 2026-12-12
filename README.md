@@ -1,6 +1,6 @@
 # ssmm
 
-ssmm は、EC2 の Name タグやインスタンス ID で接続先を検索し、AWS Systems Manager Session Manager 経由でシェル接続・SSH 接続・ファイル転送を行う CLI ツールである。接続先を一覧から選択でき、複数のリージョンをまとめて検索できる。ECS Exec を使って ECS タスクのコンテナにも接続できる。
+ssmm は、EC2 の Name タグやインスタンス ID で接続先を検索し、AWS Systems Manager Session Manager 経由でシェル接続・SSH 接続・ファイル転送を行う CLI ツールである。接続先を一覧から選択でき、複数のリージョンをまとめて検索できる。ECS Exec を使って ECS タスクのコンテナにも接続し、ファイルを送受信できる。
 
 接続に必要な値はコマンドラインで指定できる。繰り返し使う AWS プロファイル名、検索リージョン、SSH の既定値は、ssmm プロファイルとして保存できる。
 
@@ -29,7 +29,8 @@ Linux と macOS を対象とし、それぞれ amd64 と arm64 向けのバイ�
 | EC2 と ECS の検索・一覧表示 | ssmm |
 | Session Manager または ECS Exec のシェル接続 | ssmm、AWS CLI v2、Session Manager plugin |
 | SSH 接続 | 上記に加えて OpenSSH の ssh |
-| ファイル転送 | 上記に加えて OpenSSH 9.0 以降の scp |
+| EC2 とのファイル転送 | 上記に加えて OpenSSH 9.0 以降の scp |
+| ECS とのファイル転送 | ssmm、AWS CLI v2、Session Manager plugin。コンテナ側の要件は [ECS のファイル転送](docs/usage/commands.md#ecs-のファイル転送) を参照 |
 | ソースからのビルド | Go 1.24 以降 |
 
 AWS の認証情報と、接続先の SSM Agent・IAM 権限・Session Manager エンドポイントへの通信経路を事前に準備する。SSO を使う場合は、接続前にログインを済ませる。通常のシェル接続には SSH サーバーや SSH 鍵は不要である。
@@ -184,6 +185,18 @@ ssmm ecs 0123456789abcdef0123456789abcdef --cluster prod --container web -r ap-n
 ```
 
 タスク ARN を使う場合やコンテナ内のコマンドを変更する場合は、[ECS Exec による接続](docs/usage/commands.md#ecs-exec-による接続) を参照。
+
+### ecs cp
+
+コンテナ側のパスの先頭にコロンを付ける。送信、受信、ディレクトリ送信の例を示す。
+
+```sh
+ssmm ecs cp ./config.json :/tmp/config.json --cluster prod --service api -c web
+ssmm ecs cp :/tmp/result.csv ./result.csv -s prod
+ssmm ecs cp --recursive ./assets :/tmp/assets -s prod
+```
+
+転送先に同名の通常ファイルがある場合は置き換える。ECS Exec のログに転送内容が記録される可能性がある。利用前に [ECS のファイル転送](docs/usage/commands.md#ecs-のファイル転送) を確認する。
 
 ### ssh・scp（experimental）
 
