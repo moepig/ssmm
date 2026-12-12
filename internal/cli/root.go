@@ -44,12 +44,12 @@ func New(deps Dependencies) *cobra.Command {
 		deps.Error = os.Stderr
 	}
 	c := &CLI{deps: deps}
-	root := &cobra.Command{Use: "ssmm [TARGET]", Short: "connect to EC2 instances through AWS Systems Manager", SilenceUsage: true, SilenceErrors: true, Args: cobra.MaximumNArgs(1)}
+	root := &cobra.Command{Use: "ssmm [TARGET]", Short: "connect to EC2 instances and ECS containers", SilenceUsage: true, SilenceErrors: true, Args: cobra.MaximumNArgs(1)}
 	root.SetOut(deps.Output)
 	root.SetErr(deps.Error)
 	addSearchFlags(root)
 	root.RunE = c.runConnect
-	root.AddCommand(c.listCommand(), c.connectCommand(), c.sshCommand(), c.scpCommand(), c.proxyCommand(), c.initCommand(), c.sshConfigCommand())
+	root.AddCommand(c.listCommand(), c.connectCommand(), c.ecsCommand(), c.sshCommand(), c.scpCommand(), c.proxyCommand(), c.initCommand(), c.sshConfigCommand())
 	return root
 }
 
@@ -142,10 +142,14 @@ func addSearchFlags(cmd *cobra.Command) {
 	cmd.Flags().String("filter", "", "case-insensitive partial-match filter")
 }
 
-func addConnectionFlags(cmd *cobra.Command) {
+func addProfileRegionFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("ssmm-profile", "s", "", "optional ssmm profile")
 	cmd.Flags().StringP("profile", "p", "", "AWS profile (overrides ssmm settings)")
-	cmd.Flags().StringP("region", "r", "", "limit search to one AWS region")
+	cmd.Flags().StringP("region", "r", "", "AWS region")
+}
+
+func addConnectionFlags(cmd *cobra.Command) {
+	addProfileRegionFlags(cmd)
 	cmd.Flags().StringArrayP("tag", "t", nil, "EC2 tag filter KEY=VALUE (repeatable)")
 }
 

@@ -20,14 +20,6 @@ func Plan(req Request) (execplan.ProcessSpec, error) {
 	if err := req.Target.Validate(); err != nil {
 		return execplan.ProcessSpec{}, err
 	}
-	awsPath := req.AWS
-	if awsPath == "" {
-		var err error
-		awsPath, err = exec.LookPath("aws")
-		if err != nil {
-			return execplan.ProcessSpec{}, fmt.Errorf("aws CLI not found: %w", err)
-		}
-	}
 	if req.Proxy && (req.Port < 1 || req.Port > 65535) {
 		return execplan.ProcessSpec{}, fmt.Errorf("proxy port is out of range")
 	}
@@ -35,15 +27,26 @@ func Plan(req Request) (execplan.ProcessSpec, error) {
 	if req.Proxy {
 		args = append(args, "--document-name", "AWS-StartSSHSession", "--parameters", `{"portNumber":["`+strconv.Itoa(req.Port)+`"]}`)
 	}
-	if req.Target.Profile.Source == target.ProfileConfig || req.Target.Profile.Source == target.ProfileFlag || req.Target.Profile.Source == target.ProfileHost {
-		args = append(args, "--profile", req.Target.Profile.Name)
+	mode := execplan.Foreground
+	if req.Proxy {
+		mode = execplan.ProxyStream
 	}
-	return execplan.ProcessSpec{Executable: awsPath, Args: args, Mode: func() execplan.Mode {
-		if req.Proxy {
-			return execplan.ProxyStream
+	return awsPlan(req.AWS, req.Target.Profile, args, mode)
+}
+
+func awsPlan(awsPath string, profile target.ProfileSelection, args []string, mode execplan.Mode) (execplan.ProcessSpec, error) {
+	if awsPath == "" {
+		var err error
+		awsPath, err = exec.LookPath("aws")
+		if err != nil {
+			return execplan.ProcessSpec{}, fmt.Errorf("aws CLI not found: %w", err)
 		}
-		return execplan.Foreground
-	}(), EnvironmentPolicy: execplan.EnvironmentPolicy{UnsetPager: true, DisableAutoPrompt: true, Profile: req.Target.Profile.Name, ProfileSource: string(req.Target.Profile.Source)}}, nil
+	}
+	if profile.Source == target.ProfileConfig || profile.Source == target.ProfileFlag || profile.Source == target.ProfileHost {
+		args = append(args, "--profile", profile.Name)
+	}
+	return execplan.ProcessSpec{Executable: awsPath, Args: args, Mode: mode,
+		EnvironmentPolicy: execplan.EnvironmentPolicy{UnsetPager: true, DisableAutoPrompt: true, Profile: profile.Name, ProfileSource: string(profile.Source)}}, nil
 }
 
 func CheckDependencies() error {

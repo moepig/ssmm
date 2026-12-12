@@ -1,6 +1,6 @@
 # ssmm
 
-ssmm は、EC2 の Name タグやインスタンス ID で接続先を検索し、AWS Systems Manager Session Manager 経由でシェル接続・SSH 接続・ファイル転送を行う CLI ツールである。接続先を一覧から選択でき、複数のリージョンをまとめて検索できる。
+ssmm は、EC2 の Name タグやインスタンス ID で接続先を検索し、AWS Systems Manager Session Manager 経由でシェル接続・SSH 接続・ファイル転送を行う CLI ツールである。接続先を一覧から選択でき、複数のリージョンをまとめて検索できる。ECS Exec を使って ECS タスクのコンテナにも接続できる。
 
 接続に必要な値はコマンドラインで指定できる。繰り返し使う AWS プロファイル名、検索リージョン、SSH の既定値は、ssmm プロファイルとして保存できる。
 
@@ -20,14 +20,14 @@ ssmm は、EC2 の Name タグやインスタンス ID で接続先を検索し�
 
 ## 動作環境
 
-Linux と macOS を対象とし、それぞれ amd64 と arm64 向けのバイナリを配布する。Windows ネイティブには対応していない。接続対象は商用 AWS の EC2 インスタンスである。
+Linux と macOS を対象とし、それぞれ amd64 と arm64 向けのバイナリを配布する。Windows ネイティブには対応していない。接続対象は商用 AWS の EC2 インスタンスと ECS タスク内のコンテナである。
 
 操作に必要なコマンドを、以下にまとめる。
 
 | 操作 | 必要なコマンド |
 | --- | --- |
 | EC2 の検索と一覧表示 | ssmm |
-| Session Manager のシェル接続 | ssmm、AWS CLI v2、Session Manager plugin |
+| Session Manager または ECS Exec のシェル接続 | ssmm、AWS CLI v2、Session Manager plugin |
 | SSH 接続 | 上記に加えて OpenSSH の ssh |
 | ファイル転送 | 上記に加えて OpenSSH 9.0 以降の scp |
 | ソースからのビルド | Go 1.24 以降 |
@@ -161,6 +161,16 @@ ssmm connect i-0123456789abcdef0 -p company-prod -r ap-northeast-1
 ```
 
 TARGET を指定した場合は、全検索範囲の EC2 取得に成功し、候補が 1 件で running なら選択画面を開かずに接続する。0 件または複数件ならエラーになる。TARGET を省略した場合は、操作端末で接続先を選択する。操作端末がない場合も、検索が完了して一意な running の候補がある場合だけ接続する。
+
+### ecs
+
+ECS Exec を有効にしたタスクのコンテナに接続する。タスク ID、クラスター名、コンテナ名を指定する例を示す。
+
+```sh
+ssmm ecs 0123456789abcdef0123456789abcdef --cluster prod --container web -r ap-northeast-1
+```
+
+タスク ARN を使う場合やコンテナ内のコマンドを変更する場合は、[ECS Exec による接続](docs/usage/commands.md#ecs-exec-による接続) を参照。
 
 ### ssh・scp（experimental）
 

@@ -10,6 +10,7 @@
 | --- | --- |
 | `ssmm [TARGET]` | Session Manager のシェル接続。`connect` と同じ |
 | `ssmm connect [TARGET]` | 検索と対象選択の後にシェル接続 |
+| `ssmm ecs TASK` | ECS Exec でタスクのコンテナに接続 |
 | `ssmm list` | EC2 と SSM 状態の一覧出力 |
 | `ssmm ssh [USER@TARGET]` | 検索と対象選択の後に OpenSSH で接続。対象省略も可能 |
 | `ssmm scp [OPTIONS] SRC... DEST` | ローカルと 1 台の EC2 の間でファイル転送。experimental |
@@ -24,15 +25,34 @@
 
 SSH、転送、proxy、`ssh-config` の操作例は [SSH とファイル転送](ssh.md)、`init` の操作と保存対象は [設定](configuration.md) を参照。
 
+## ECS Exec による接続
+
+AWS CLI v2 と Session Manager plugin をインストールし、接続先のタスクで ECS Exec を有効にする。接続するユーザーとタスクロールに必要な権限は [AWS の ECS Exec 利用手順](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec-run.html) を参照。
+
+TASK にタスク ID または ARN を指定する。`--task TASK` でも指定できる。EC2 の検索やタスクの一覧取得は行わない。
+
+```sh
+ssmm ecs 0123456789abcdef0123456789abcdef --cluster prod -c web -r ap-northeast-1
+ssmm ecs arn:aws:ecs:ap-northeast-1:123456789012:task/prod/0123456789abcdef0123456789abcdef -c web --command /bin/bash -p company-prod
+```
+
+| フラグ | 動作 |
+| --- | --- |
+| `--cluster NAME_OR_ARN` | クラスター名または ARN を指定する。省略時はタスク ARN 内のクラスター名を使う。名前が含まれない場合は default クラスターに接続する |
+| `--container NAME` / `-c NAME` | 接続先のコンテナ名を指定する。複数のコンテナがある場合は必須 |
+| `--command COMMAND` | コンテナ内で対話実行するコマンドを指定する。既定値は /bin/sh |
+
+リージョンは `-r` または ARN で指定する。両方を指定する場合は同じリージョンを使う。どちらも指定しない場合は、ssmm プロファイルに保存したリージョンを使う。複数保存している場合は接続先を明示する。保存値もない場合は AWS CLI の設定を使う。
+
 ## 検索フラグ
 
 コマンドごとの検索フラグを、以下にまとめる。
 
 | フラグ | 動作 | 対応コマンド |
 | --- | --- | --- |
-| `--profile NAME` / `-p NAME` | AWS プロファイルを選択 | ルート、`connect`、`list`、`ssh`、`scp`、`proxy` |
-| `--ssmm-profile NAME` / `-s NAME` | 保存済みの ssmm プロファイルを選択 | ルート、`connect`、`list`、`ssh`、`scp`、`proxy` |
-| `--region REGION` / `-r REGION` | 1 リージョンに限定 | ルート、`connect`、`list`、`ssh`、`scp`、`proxy` |
+| `--profile NAME` / `-p NAME` | AWS プロファイルを選択 | ルート、`connect`、`ecs`、`list`、`ssh`、`scp`、`proxy` |
+| `--ssmm-profile NAME` / `-s NAME` | 保存済みの ssmm プロファイルを選択 | ルート、`connect`、`ecs`、`list`、`ssh`、`scp`、`proxy` |
+| `--region REGION` / `-r REGION` | 1 リージョンに限定 | ルート、`connect`、`ecs`、`list`、`ssh`、`scp`、`proxy` |
 | `--filter TEXT` | 大文字・小文字を区別しない部分一致 | ルート、`connect`、`list`、`ssh` |
 | `--tag KEY=VALUE` / `-t KEY=VALUE` | EC2 タグの完全一致。繰り返し指定可能 | ルート、`connect`、`list`、`ssh`、`scp`、`proxy` |
 
