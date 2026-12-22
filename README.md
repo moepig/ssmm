@@ -289,3 +289,4 @@ AWS_PROFILE は AWS プロファイルを選択する環境変数であり、ssm
 | プロファイル、設定ファイル、設定の優先順位 | [設定](docs/usage/configuration.md) |
 | SSH 接続、ファイル転送、標準 SSH 連携 | [SSH とファイル転送](docs/usage/ssh.md) |
 | ビルド、テスト、内部構成 | [開発ガイド](docs/development/README.md) |
+| PR の検査、外部からのリリース起動、バイナリの公開 | [GitHub Actions](docs/ci/README.md) |

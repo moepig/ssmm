@@ -25,7 +25,7 @@ go test -race ./...
 
 ## リリース
 
-`v*` タグを push すると、GitHub Actions で GoReleaser v2 を実行する。`go test ./...` の成功後、Linux と macOS の amd64・arm64 向けバイナリをビルドし、GitHub Releases に公開する。プレリリースのバージョンは GitHub Releases でもプレリリースとして扱う。
+PR と main への push ではテストとスナップショットビルドを行う。公開時は同じテストを再実行し、GoReleaser v2 で Linux と macOS の amd64・arm64 向けにビルドする。外部からの起動方法とリポジトリ内の呼び出し関係は [GitHub Actions](../ci/README.md) を参照する。
 
 配布物は `ssmm_<version>_<os>_<arch>` という名前のバイナリと SHA-256 の `checksums.txt` である。macOS の OS 名は `darwin` となる。バイナリにはリリースバージョンを埋め込み、`ssmm --version` で表示する。公開には workflow の `GITHUB_TOKEN` を使う。
 
@@ -36,14 +36,9 @@ goreleaser check
 goreleaser release --snapshot --clean --parallelism 1
 ```
 
-リリース対象のコミットに SemVer のタグを付け、そのタグを push する。`v0.1.0` を公開する場合のコマンドを、以下に示す。
+[Release](../../.github/workflows/release.yml) で main と check を選ぶと、公開せずに候補を確認できる。初版や版を直接指定する場合は、main の履歴にあるテスト済みコミットに SemVer の新規タグを付け、そのタグを push する。プレリリースのタグは GitHub Releases でもプレリリースとして扱う。
 
-```sh
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-設定の詳細は、[GoReleaser 設定](../../.goreleaser.yaml) と [Release workflow](../../.github/workflows/release.yaml) を参照。
+ビルド対象とバージョンの埋め込み方法は [GoReleaser 設定](../../.goreleaser.yaml) を参照する。
 
 ## ドキュメント構成
 
