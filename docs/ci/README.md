@@ -19,24 +19,24 @@ PR の検査と公開前の検査は同じ CI ワークフローを使う。Linu
 
 [CI](../../.github/workflows/test.yml) の test ジョブは pull_request と main への push で動く。[Renovate](../../renovate.json) が作成した PR も同じ検査を受ける。
 
-1. .github/release/ 配下でリリース判定の Python テストを実行する。
-2. Go の全パッケージをテストし、ログに成功したテストが 1 件以上あることを確認する。
-3. [GoReleaser](../../.goreleaser.yaml) でスナップショットをビルドする。CI だけでは配布物を公開しない。
+1. Go の全パッケージをテストし、ログに成功したテストが 1 件以上あることを確認する。
+2. [GoReleaser](../../.goreleaser.yaml) でスナップショットをビルドする。CI だけでは配布物を公開しない。
 
 ローカルでのテストとスナップショットの確認方法は [開発ガイド](../development/README.md) を参照する。
 
 ### 公開の判定と配布
 
-Release は以下のワークフローをこのリポジトリ内で workflow_call により呼び出す。
+Release は moepig/release-workflows の共通ワークフローと、このリポジトリの CI を呼び出す。
 
 | 呼び出し先 | 条件と役割 |
 | --- | --- |
-| [release-plan.yml](../../.github/workflows/release-plan.yml) | 起動条件の検証後に履歴を読み、前回の安定版、候補版、判定、理由を返す |
-| [release-publish.yml](../../.github/workflows/release-publish.yml) | 判定が candidate かつ mode が check 以外の場合に CI を呼び出し、検証したバイナリを GitHub Release に添付する |
+| [plan.yml](https://github.com/moepig/release-workflows/blob/main/.github/workflows/plan.yml) | 起動条件の検証後に履歴を読み、前回の安定版、候補版、公開に進むかどうかを返す |
+| [CI](../../.github/workflows/test.yml) | 公開候補があり mode が check 以外の場合にテストする |
+| [publish.yml](https://github.com/moepig/release-workflows/blob/main/.github/workflows/publish.yml) | CI の成功後に検証したバイナリを GitHub Release に添付する |
 
-[配布への影響の判定](../../.github/release/impact.py) では cmd/ssmm が Linux と macOS の amd64、arm64 で使う Go モジュールとツールチェーンを前回の安定版と比較する。配布物への影響がなければ skipped、実装変更や互換性を判定できない変更を含めば manual を返す。
+[配布への影響の判定](https://github.com/moepig/release-workflows/blob/main/impact.py) では cmd/ssmm が Linux と macOS の amd64、arm64 で使う Go モジュールとツールチェーンを前回の安定版と比較する。配布物への影響がなければ skipped、実装変更や互換性を判定できない変更を含めば manual を返す。
 
-ビルドジョブは読み取り権限で配布用の実行ファイル 4 件と checksums.txt を作る。公開ジョブは受け取った [配布物](../../.github/release/assets.py) とタグの参照先を照合し、contents の書き込み権限で公開する。完了は decision が published であることと、url が指す GitHub Release で確認する。
+ビルドジョブは読み取り権限で配布用の実行ファイル 4 件と checksums.txt を作る。公開ジョブは受け取った [配布物](https://github.com/moepig/release-workflows/blob/main/assets.py) とタグの参照先を照合し、contents の書き込み権限で公開する。完了は decision が published であることと、url が指す GitHub Release で確認する。未完了のタグや下書きがある場合は、SHA と配布物を照合して手動で復旧する。
 
 ### 手動での起動
 
