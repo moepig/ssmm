@@ -27,11 +27,11 @@ PR の検査と公開前の検査は同じ CI ワークフローを使う。Linu
 
 ### 公開の判定と配布
 
-Release は以下のワークフローをこのリポジトリ内で workflow_call により呼び出す。
+Release は plan ジョブで公開の要否を判定し、公開時に workflow_call で配布処理を呼び出す。
 
-| 呼び出し先 | 条件と役割 |
+| ワークフロー | 条件と役割 |
 | --- | --- |
-| [release-plan.yml](../../.github/workflows/release-plan.yml) | 起動条件の検証後に履歴を読み、前回の安定版、候補版、判定、理由を返す |
+| [release.yml](../../.github/workflows/release.yml) | 起動条件の検証後に履歴を読み、前回の安定版、候補版、判定、理由を返す |
 | [release-publish.yml](../../.github/workflows/release-publish.yml) | 判定が candidate かつ mode が check 以外の場合に CI を呼び出し、検証したバイナリを GitHub Release に添付する |
 
 [配布への影響の判定](../../.github/release/impact.py) では cmd/ssmm が Linux と macOS の amd64、arm64 で使う Go モジュールとツールチェーンを前回の安定版と比較する。配布物への影響がなければ skipped、実装変更や互換性を判定できない変更を含めば manual を返す。
