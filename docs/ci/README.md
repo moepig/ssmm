@@ -9,7 +9,7 @@ PR の検査と公開前の検査は同じ CI ワークフローを使う。Linu
 | mode | 判定と公開 |
 | --- | --- |
 | check | 対象 SHA で週次の判定を行う。公開候補があってもテスト、ビルド、公開には進まない |
-| weekly | 互換性のある依存更新が配布物に影響する場合、次の patch をテストして公開する。公開直前に main が進んでいれば見送る |
+| weekly | 互換性のある依存更新だけなら、次の patch をテストして公開する。公開直前に main が進んでいれば見送る |
 
 呼び出し元は実行 ID で終了状態を追跡する。成功した試行の result.json には mode、sha、previous、version、decision、reason、url が入る。初回の成果物名は release-result-1 で、再実行時は末尾を試行番号に置き換える。保存期間は 14 日間である。
 
@@ -34,9 +34,9 @@ Release は plan ジョブで公開の要否を判定し、公開時に workflow
 | [release.yml](../../.github/workflows/release.yml) | 起動条件の検証後に履歴を読み、前回の安定版、候補版、判定、理由を返す |
 | [release-publish.yml](../../.github/workflows/release-publish.yml) | 判定が candidate かつ mode が check 以外の場合に CI を呼び出し、検証したバイナリを GitHub Release に添付する |
 
-[配布への影響の判定](../../.github/release/impact.py) では cmd/ssmm が Linux と macOS の amd64、arm64 で使う Go モジュールとツールチェーンを前回の安定版と比較する。配布物への影響がなければ skipped、実装変更や互換性を判定できない変更を含めば manual を返す。
+[依存更新の判定](../../.github/release/impact.py) では go.mod のモジュールとツールチェーンを前回の安定版と比較する。テスト専用の依存や間接依存の互換更新も候補になる。go.sum だけの変更は skipped、実装やビルド設定の変更、互換性を確認できない更新は manual になる。
 
-ビルドジョブは読み取り権限で配布用の実行ファイル 4 件と checksums.txt を作る。公開ジョブは受け取った [配布物](../../.github/release/assets.py) とタグの参照先を照合し、contents の書き込み権限で公開する。完了は decision が published であることと、url が指す GitHub Release で確認する。
+ビルドジョブは読み取り権限で GoReleaser を実行し、実行ファイル 4 件と checksums.txt を作る。[公開ジョブ](../../.github/release/publish.py) は受け取った配布物とタグの参照先を照合し、contents の書き込み権限で公開する。完了は decision が published であることと、url が指す GitHub Release で確認する。タグ作成後に失敗した場合は、対象 SHA、下書き、添付ファイルのチェックサムを照合し、不足分だけを手動で復旧する。
 
 ### 手動での起動
 
