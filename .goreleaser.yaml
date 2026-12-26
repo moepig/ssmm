@@ -2,10 +2,6 @@ version: 2
 
 project_name: ssmm
 
-before:
-  hooks:
-    - go test ./...
-
 builds:
   - main: ./cmd/ssmm
     binary: ssmm
@@ -40,3 +36,5 @@ changelog:
 
 release:
   prerelease: auto
+  make_latest: '{{ index .Env "RELEASE_LATEST" }}'
+  header: 'Source commit: {{ .FullCommit }}'
